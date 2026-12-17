@@ -124,9 +124,28 @@ test('a country-constrained search ends with a both-countries retry', () => {
   assert.equal(plan.queries[plan.queries.length - 1].countrycodes, 'my,sg');
 });
 
-test('at most six queries are generated (the geocoder allows ~1 request/second)', () => {
+test('at most seven queries are generated (the geocoder allows ~1 request/second)', () => {
   const plan = buildQueries('Klinik Dr Ali, 12 Jln Ampang, Taman Melawati, 53100 Kuala Lumpur, Malaysia');
-  assert.ok(plan.queries.length <= 6);
+  assert.ok(plan.queries.length <= 7);
+});
+
+test('street + town is tried without the neighbourhood and state (Batu Pahat case)', () => {
+  const list = qs('5, jalan maju 6, taman maju 83000 batu pahat johor');
+  assert.ok(list.includes('Jalan Maju 6 Batu Pahat'), list.join(' | '));
+  assert.ok(list.includes('5 Jalan Maju 6 Batu Pahat'));
+  // ...and it comes before the noisy "keep everything" fallbacks.
+  assert.ok(list.indexOf('Jalan Maju 6 Batu Pahat') < list.indexOf('83000'));
+});
+
+test('street/town split works with commas too', () => {
+  const list = qs('Jalan Ampang, Taman Melawati, 53100 Kuala Lumpur');
+  assert.ok(list.includes('Jalan Ampang Kuala Lumpur'), list.join(' | '));
+});
+
+test('no street/town split is guessed when the street end is unclear', () => {
+  // "Jalan Ampang Kuala Lumpur": no comma, number or Taman marks where the street ends.
+  const list = qs('Jalan Ampang Kuala Lumpur');
+  assert.ok(!list.includes('Jalan Ampang Lumpur'));
 });
 
 test('"near" style filler words are dropped', () => {

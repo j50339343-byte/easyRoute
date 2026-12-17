@@ -23,6 +23,20 @@ test('loose fallback must not return look-alike streets in another town (Batu Pa
   assert.deepEqual(Geocoder._toPlaces(data, plan, level(plan, 'street'), null), []);
 });
 
+test('the right street is kept when OSM has a neighbouring postcode (83050 vs typed 83000)', () => {
+  const plan = buildQueries('5, jalan maju 6, taman maju 83000 batu pahat johor');
+  const data = [row('Jalan Maju 6', 'Jalan Maju 6', '83050')];
+  const places = Geocoder._toPlaces(data, plan, level(plan, 'street'), null);
+  assert.equal(places.length, 1);
+  assert.equal(places[0].approximate, true);   // street found, but not house number 5
+});
+
+test('multi-postcode values such as "50050;50450" are handled', () => {
+  const plan = buildQueries('12 Jalan Ampang, 50450 Kuala Lumpur');
+  const data = [row('Jalan Ampang', 'Jalan Ampang', '50050;50450')];
+  assert.equal(Geocoder._toPlaces(data, plan, level(plan, 'street'), null).length, 1);
+});
+
 test('a street result is kept when name and postcode match what was typed', () => {
   const plan = buildQueries('12 Jalan Ampang, 50450 Kuala Lumpur');
   const data = [row('Jalan Ampang', 'Jalan Ampang', '50450')];

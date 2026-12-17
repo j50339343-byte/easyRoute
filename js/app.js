@@ -22,13 +22,16 @@
       var saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
       if (saved.lang && window.I18N[saved.lang]) base.lang = saved.lang;
       if ([0, 1, 2].indexOf(saved.size) !== -1) base.size = saved.size;
-      if (['driving', 'walking', 'transit'].indexOf(saved.mode) !== -1) base.mode = saved.mode;
       if (Array.isArray(saved.recents)) base.recents = saved.recents.filter(validPlace).slice(0, MAX_RECENTS);
     } catch (e) { /* ignore */ }
     return base;
   }
   function save() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+    // The travel mode is deliberately NOT saved: every visit starts on "Drive" (the usual choice here),
+    // so an old tap on "Bus / Train" can never silently change tomorrow's directions.
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({ lang: state.lang, size: state.size, recents: state.recents }));
+    } catch (e) { /* ignore */ }
   }
   function validPlace(p) {
     return p && typeof p.title === 'string' && isFinite(p.lat) && isFinite(p.lon);
@@ -311,7 +314,9 @@
     var p = view.chosen;
     if (!p) return;
     var dest = p.lat.toFixed(6) + ',' + p.lon.toFixed(6);
-    $('go-google').href = 'https://www.google.com/maps/dir/?api=1&destination=' + dest + '&travelmode=' + state.mode;
+    // dir_action=navigate starts turn-by-turn straight away (not offered by Google for public transport).
+    $('go-google').href = 'https://www.google.com/maps/dir/?api=1&destination=' + dest + '&travelmode=' + state.mode +
+      (state.mode === 'transit' ? '' : '&dir_action=navigate');
     $('go-waze').href = 'https://waze.com/ul?ll=' + dest + '&navigate=yes';
     $('go-waze').hidden = state.mode !== 'driving';     // Waze only does driving
     var gt = googleTextUrl();

@@ -111,6 +111,7 @@ main { display: flex; flex-direction: column; gap: 1.1rem; padding-top: 1.1rem; 
 .card-title { margin: 0 0 0.35rem; font-size: 1.3rem; line-height: 1.3; }
 .card-title:focus { outline: none; }
 .field-label { display: block; font-size: 1.2rem; font-weight: 700; margin-bottom: 0.25rem; }
+.field-label-sm { font-size: 1.05rem; margin-top: 1rem; }
 .hint { margin: 0 0 0.75rem; color: var(--muted); font-size: 0.92rem; }
 
 /* --------------------------------------------------------------- inputs */

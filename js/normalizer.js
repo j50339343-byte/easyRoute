@@ -86,6 +86,15 @@
     'parkway', 'expressway', 'terrace'
   ];
 
+  // Malay-order street types (the type comes first: "Jalan Maju 6"). Used to split street from town.
+  var MALAY_ROAD_WORDS = ['jalan', 'lorong', 'lebuh', 'lebuhraya', 'persiaran'];
+  // A street name stops when one of these starts the next part of the address.
+  var AREA_STOP_WORDS = ['jalan', 'lorong', 'lebuh', 'lebuhraya', 'persiaran', 'taman', 'kampung', 'bandar'];
+  var MY_STATES = ['johor', 'selangor', 'perak', 'kedah', 'kelantan', 'terengganu', 'pahang', 'perlis',
+    'penang', 'melaka', 'malacca', 'sabah', 'sarawak', 'putrajaya', 'labuan'];
+
+  var MAX_QUERIES = 7;   // the geocoder allows ~1 request/second, so this is ~8 s worst case
+
   var DROP_WORDS = ['near', 'nr', 'opp', 'opposite', 'beside', 'behind', 'dekat', 'depan',
     'berhampiran', 'sebelah'];
 
@@ -246,6 +255,42 @@
     };
   }
 
+  /**
+   * Split "Jalan Maju 6, Taman Maju Batu Pahat Johor" into the street ("Jalan Maju 6") and the words after it.
+   * Returns null unless the street's end is clear (a comma, a number such as "6", or a following
+   * Taman/Kampung/Jalan), so we never guess where a town name starts.
+   */
+  function splitStreet(text) {
+    var segs = text.split(',').map(tidy).filter(Boolean);
+    for (var s = 0; s < segs.length; s++) {
+      var toks = segs[s].split(' ').filter(Boolean);
+      var start = -1;
+      for (var i = 0; i < toks.length; i++) {
+        if (MALAY_ROAD_WORDS.indexOf(toks[i].toLowerCase()) !== -1) { start = i; break; }
+      }
+      if (start === -1) continue;
+      var end = toks.length;
+      for (var j = start + 1; j < toks.length; j++) {
+        if (AREA_STOP_WORDS.indexOf(toks[j].toLowerCase()) !== -1) { end = j; break; }
+        if (/\d/.test(toks[j])) { end = j + 1; break; }
+      }
+      var rest = toks.slice(end);
+      segs.slice(s + 1).forEach(function (seg) { rest = rest.concat(seg.split(' ').filter(Boolean)); });
+      if (!rest.length) return null;
+      return { street: toks.slice(start, end).join(' '), rest: rest };
+    }
+    return null;
+  }
+
+  /** Drop a trailing state ("... Batu Pahat Johor" -> "... Batu Pahat"), keeping at least one word. */
+  function withoutState(tokens) {
+    var t = tokens.slice();
+    var last2 = t.slice(-2).join(' ').toLowerCase();
+    if (t.length > 2 && (last2 === 'pulau pinang' || last2 === 'negeri sembilan')) return t.slice(0, -2);
+    if (t.length > 1 && MY_STATES.indexOf(t[t.length - 1].toLowerCase()) !== -1) return t.slice(0, -1);
+    return t;
+  }
+
   // ------------------------------------------------------------- query builder
 
   /**
@@ -277,18 +322,36 @@
     if (sgPostcode) add(info.postcode, 'exact');           // a 6-digit SG postcode pins down one building
     if (info.postcode) add(text, 'exact');
 
-    if (info.houseNumber) {
-      add(text.replace(/^\d{1,4}[A-Za-z]?[\s,]+/, ''), 'street');
+    // Street + town, without the neighbourhood ("Taman Maju") that otherwise makes the search match the
+    // neighbourhood and ignore the street. Often the right street is in the map even if the house isn't.
+    var parts = splitStreet(text);
+    if (parts) {
+      var tail = withoutState(parts.rest);
+      var town2 = tail.slice(-2).join(' ');
+      var town1 = tail.slice(-1).join(' ');
+      if (town2) {
+        if (info.houseNumber) add(info.houseNumber + ' ' + parts.street + ' ' + town2, 'street');
+        add(parts.street + ' ' + town2, 'street');
+      }
+      if (town1 && town1 !== town2) add(parts.street + ' ' + town1, 'street');
     }
 
-    // From the first street-type word onwards ("Klinik Ali Jalan Ampang KL" -> "Jalan Ampang Kuala Lumpur").
-    var tokens = text.replace(/,/g, ' ').split(' ').filter(Boolean);
-    for (var i = 1; i < tokens.length; i++) {
-      if (STREET_WORDS.indexOf(tokens[i].toLowerCase()) !== -1) {
-        // Keep a house number sitting right before the street ("Klinik Ali 12 Jalan Ampang").
-        if (/^\d{1,4}[A-Za-z]?$/.test(tokens[i - 1])) add(tokens.slice(i - 1).join(' '), 'street');
-        add(tokens.slice(i).join(' '), 'street');
-        break;
+    // When street + town was split above, those queries replace these looser ones (which keep the
+    // neighbourhood words and tend to match look-alike streets elsewhere).
+    if (!parts) {
+      if (info.houseNumber) {
+        add(text.replace(/^\d{1,4}[A-Za-z]?[\s,]+/, ''), 'street');
+      }
+
+      // From the first street-type word onwards ("Klinik Ali Jalan Ampang KL" -> "Jalan Ampang Kuala Lumpur").
+      var tokens = text.replace(/,/g, ' ').split(' ').filter(Boolean);
+      for (var i = 1; i < tokens.length; i++) {
+        if (STREET_WORDS.indexOf(tokens[i].toLowerCase()) !== -1) {
+          // Keep a house number sitting right before the street ("Klinik Ali 12 Jalan Ampang").
+          if (/^\d{1,4}[A-Za-z]?$/.test(tokens[i - 1])) add(tokens.slice(i - 1).join(' '), 'street');
+          add(tokens.slice(i).join(' '), 'street');
+          break;
+        }
       }
     }
 
@@ -304,7 +367,7 @@
       info: info,
       country: info.country,
       display: info.display,
-      queries: list.slice(0, 6)
+      queries: list.slice(0, MAX_QUERIES)
     };
   }
 

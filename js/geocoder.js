@@ -115,6 +115,15 @@
     return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   }
 
+  // Postcodes in the same area start alike (Batu Pahat is 830xx; OSM may say 83050 where a resident says 83000).
+  // Malaysia: first 3 of 5 digits. Singapore: first 2 of 6 digits (the sector).
+  function sameDistrict(typed, found) {
+    var keep = typed.length === 6 ? 2 : 3;
+    return found.split(/[;,\s]+/).some(function (f) {
+      return f.length === typed.length && f.slice(0, keep) === typed.slice(0, keep);
+    });
+  }
+
   /**
    * Loosened searches (street / area level) happily return look-alike places, e.g. "Jalan Maju 6" in
    * Batu Pahat -> "Jalan Anggerik" in a different Taman Maju 20 km away. Only keep a loose result
@@ -125,8 +134,8 @@
     if (query.level === 'exact') return true;
     var a = r.address || {};
     var typedPostcode = plan.info.postcode;
-    if (typedPostcode && a.postcode && String(a.postcode).indexOf(typedPostcode) !== 0 &&
-        r.type !== 'postcode') return false;
+    if (typedPostcode && a.postcode && r.type !== 'postcode' &&
+        !sameDistrict(typedPostcode, String(a.postcode))) return false;
     if (query.level === 'area' && typedPostcode && r.type === 'postcode') {
       return a.postcode === typedPostcode;
     }
