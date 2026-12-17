@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f6b63">
+  <meta name="description" content="Type an address, even a short or incomplete one, and get navigation in Malaysia or Singapore.">
+  <title>Easy Route</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f6b63'/%3E%3Cpath d='M32 12c-8.8 0-16 7-16 15.7C16 39.6 32 54 32 54s16-14.400 16-26.300C48 19 40.800 12 32 12z' fill='%23fff'/%3E%3Ccircle cx='32' cy='27.500' r='6' fill='%230f6b63'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="wrap">
+      <div class="header-top">
+        <h1 class="app-title">
+          <span class="title-mark" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.200 7 13 7 13s7-7.800 7-13c0-3.900-3.100-7-7-7zm0 9.500A2.500 2.500 0 1 1 12 6.500a2.500 2.500 0 0 1 0 5z"/></svg>
+          </span>
+          <span data-i18n="title">Easy Route</span>
+        </h1>
+        <div class="controls">
+          <div class="seg" role="group" aria-label="Language">
+            <button type="button" class="seg-btn" data-lang="en" lang="en">English</button>
+            <button type="button" class="seg-btn" data-lang="zh" lang="zh-CN">中文</button>
+            <button type="button" class="seg-btn" data-lang="ms" lang="ms">BM</button>
+          </div>
+          <div class="seg" role="group" id="size-group" aria-label="Text size" data-i18n-aria="textSize">
+            <button type="button" class="seg-btn size-1" data-size="0" data-i18n-aria="sizeNormal" aria-label="Normal text">A</button>
+            <button type="button" class="seg-btn size-2" data-size="1" data-i18n-aria="sizeLarge" aria-label="Large text">A</button>
+            <button type="button" class="seg-btn size-3" data-size="2" data-i18n-aria="sizeXLarge" aria-label="Extra large text">A</button>
+          </div>
+        </div>
+      </div>
+      <p class="tagline" data-i18n="tagline">Type where you want to go. We will help you find it and start the directions.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <noscript><div class="msg error">Easy Route needs JavaScript. Please turn it on in your browser.</div></noscript>
+
+    <!-- 1. Search -->
+    <section class="card" aria-labelledby="where-label">
+      <form id="search-form" novalidate>
+        <label id="where-label" class="field-label" for="address" data-i18n="whereLabel">Where do you want to go?</label>
+        <p class="hint" id="where-hint" data-i18n="whereHint">Type an address, road, building or place in Malaysia or Singapore.</p>
+        <div class="search-row">
+          <input id="address" class="input" type="text" inputmode="text" enterkeyhint="search"
+                 autocomplete="off" autocapitalize="none" spellcheck="false"
+                 aria-describedby="where-hint input-error" placeholder="e.g. Blk 123 Ang Mo Kio Ave 6" data-i18n-placeholder="placeholder">
+          <button id="find-btn" type="submit" class="btn btn-primary" data-i18n="findBtn">Find</button>
+        </div>
+        <div id="input-error" class="msg error" role="alert" hidden></div>
+
+        <div class="examples">
+          <span class="examples-label" data-i18n="tryLabel">Tap an example:</span>
+          <div class="chips" id="chips"></div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Recent places -->
+    <section class="card" id="recent-card" aria-labelledby="recent-title" hidden>
+      <div class="card-head">
+        <h2 id="recent-title" class="card-title" data-i18n="recentTitle">Places you went before</h2>
+        <button type="button" id="clear-recents" class="link-btn" data-i18n="clearRecents">Clear this list</button>
+      </div>
+      <ul class="place-list" id="recent-list"></ul>
+    </section>
+
+    <!-- Status (searching / errors) -->
+    <div id="status" class="status" role="status" aria-live="polite" hidden>
+      <span class="spinner" aria-hidden="true"></span>
+      <span id="status-text"></span>
+    </div>
+    <div id="error-box" class="msg error" role="alert" hidden></div>
+
+    <!-- 2. Results -->
+    <section class="card" id="results-card" aria-labelledby="results-title" hidden>
+      <h2 id="results-title" class="card-title" tabindex="-1" data-i18n="resultsTitle">Is this the place you want?</h2>
+      <p class="hint" data-i18n="resultsHint">Tap the correct place.</p>
+      <p id="searched-for" class="searched-for"></p>
+      <div id="approx-warn" class="msg warning" hidden></div>
+      <ul class="place-list" id="results-list"></ul>
+    </section>
+
+    <!-- No results -->
+    <section class="card" id="empty-card" aria-labelledby="empty-title" hidden>
+      <h2 id="empty-title" class="card-title" tabindex="-1" data-i18n="noResultsTitle">We could not find that place</h2>
+      <p id="empty-body" data-i18n="noResultsBody"></p>
+      <p id="empty-searched" class="searched-for"></p>
+    </section>
+
+    <!-- 3. Confirm & go -->
+    <section class="card" id="confirm-card" aria-labelledby="confirm-title" hidden>
+      <h2 id="confirm-title" class="card-title" tabindex="-1" data-i18n="confirmTitle">Ready to go?</h2>
+      <div class="chosen">
+        <div class="chosen-title" id="chosen-title"></div>
+        <div class="chosen-sub" id="chosen-sub"></div>
+      </div>
+      <div id="confirm-warn" class="msg warning" hidden></div>
+      <iframe id="map" class="map" title="Map showing the chosen place" data-i18n-title="mapTitle" loading="lazy" referrerpolicy="no-referrer"></iframe>
+
+      <span class="field-label" id="mode-label" data-i18n="travelBy">How are you travelling?</span>
+      <div class="mode-group" role="group" aria-labelledby="mode-label">
+        <button type="button" class="mode-btn" data-mode="driving" data-i18n="drive">Drive</button>
+        <button type="button" class="mode-btn" data-mode="walking" data-i18n="walk">Walk</button>
+        <button type="button" class="mode-btn" data-mode="transit" data-i18n="transit">Bus / Train</button>
+      </div>
+
+      <div class="go-actions">
+        <a id="go-google" class="btn btn-primary btn-xl" target="_blank" rel="noopener" data-i18n="startBtn">Start navigation in Google Maps</a>
+        <a id="go-waze" class="btn btn-secondary" target="_blank" rel="noopener" data-i18n="wazeBtn">Open in Waze</a>
+        <button type="button" id="change-btn" class="btn btn-secondary" data-i18n="changeBtn">Choose a different place</button>
+      </div>
+      <p class="hint" data-i18n="fromHere">Directions start from where you are now.</p>
+    </section>
+
+    <p id="google-fallback-wrap" class="fallback" hidden>
+      <a id="google-fallback" target="_blank" rel="noopener"></a>
+    </p>
+  </main>
+
+  <footer class="wrap site-footer">
+    <p data-i18n="privacy">What you type is sent to OpenStreetMap to find the place.</p>
+    <p><span data-i18n="footerData">Address data © OpenStreetMap contributors.</span>
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">openstreetmap.org/copyright</a></p>
+  </footer>
+
+  <script src="js/normalizer.js"></script>
+  <script src="js/geocoder.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

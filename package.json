@@ -1,0 +1,11 @@
+{
+  "name": "easy-route",
+  "version": "1.0.0",
+  "description": "Elder-friendly address finder and navigation launcher for Malaysia and Singapore.",
+  "private": true,
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\"",
+    "start": "node scripts/serve.js"
+  },
+  "license": "MIT"
+}
