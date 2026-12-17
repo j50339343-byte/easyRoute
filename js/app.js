@@ -239,15 +239,27 @@
     renderFallbackLink();
   }
 
-  function renderFallbackLink() {
+  // Google Maps search by text for the whole address. Google's Malaysian address data is far more
+  // complete than OpenStreetMap's, so this is the best route when we only found an approximation.
+  function googleTextUrl() {
     var text = view.plan ? view.plan.display : view.searchText;
-    if (!text) { show('google-fallback-wrap', false); return; }
+    if (!text) return '';
     var country = view.plan && view.plan.country;
     var query = country ? text + ', ' + (country === 'sg' ? 'Singapore' : 'Malaysia') : text;
-    var a = $('google-fallback');
-    a.textContent = t('googleFallback', { text: text });
-    a.href = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(query) +
+    return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(query) +
       '&travelmode=' + state.mode;
+  }
+
+  function renderFallbackLink() {
+    var url = googleTextUrl();
+    if (!url) { show('google-fallback-wrap', false); return; }
+    var text = view.plan ? view.plan.display : view.searchText;
+    var needsHelp = view.name === 'empty' || (view.places || []).every(function (p) { return p.approximate; });
+    var a = $('google-fallback');
+    // Prominent button when we found nothing or only a close match; quiet link when results look exact.
+    a.className = needsHelp ? 'btn btn-primary btn-xl' : '';
+    a.textContent = needsHelp ? t('googleFullBtnWith', { text: text }) : t('googleFallback', { text: text });
+    a.href = url;
     show('google-fallback-wrap', true);
   }
 
@@ -280,6 +292,9 @@
     $('chosen-sub').textContent = sub;
     $('confirm-warn').textContent = t('approxWarn');
     $('confirm-warn').hidden = !place.approximate;
+    var gt = googleTextUrl();
+    $('go-google-text').hidden = !(place.approximate && gt);
+    if (gt) $('go-google-text').href = gt;
     var src = mapUrl(place);
     if ($('map').getAttribute('src') !== src) $('map').setAttribute('src', src);   // avoid reloading on language change
     show('confirm-card', true);
@@ -299,6 +314,8 @@
     $('go-google').href = 'https://www.google.com/maps/dir/?api=1&destination=' + dest + '&travelmode=' + state.mode;
     $('go-waze').href = 'https://waze.com/ul?ll=' + dest + '&navigate=yes';
     $('go-waze').hidden = state.mode !== 'driving';     // Waze only does driving
+    var gt = googleTextUrl();
+    if (gt) $('go-google-text').href = gt;
   }
 
   // ------------------------------------------------------------------- choosing

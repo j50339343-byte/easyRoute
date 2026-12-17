@@ -271,7 +271,8 @@ main > .msg { margin-top: 0; }
 
 .go-actions { display: flex; flex-direction: column; gap: 0.7rem; }
 .fallback { margin: 0; text-align: center; }
-.fallback a { color: var(--brand); font-weight: 600; overflow-wrap: anywhere; }
+.fallback a:not(.btn) { color: var(--brand); font-weight: 600; overflow-wrap: anywhere; }
+.fallback .btn { overflow-wrap: anywhere; }
 
 /* ---------------------------------------------------------------- footer */
 .site-footer { padding-bottom: 2rem; color: var(--muted); font-size: 0.82rem; }

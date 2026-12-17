@@ -99,14 +99,42 @@
     var title = r.name || street || String(r.display_name || '').split(',')[0];
     var locality = a.suburb || a.neighbourhood || a.quarter || a.city_district || '';
     var town = a.city || a.town || a.village || a.municipality || a.county || '';
-    var subtitle = uniqueParts([
-      title === street ? '' : street,
-      locality,
-      town,
-      a.state,
-      a.postcode
-    ]).filter(function (p) { return p.toLowerCase() !== String(title).toLowerCase(); }).join(', ');
+    var parts = [title === street ? '' : street, locality, town, a.state, a.postcode];
+    if (!locality && !town) {
+      // Postcode and other area results carry the town only in display_name ("83000, Batu Pahat, Johor, Malaysia").
+      var fromDisplay = String(r.display_name || '').split(',').slice(1).map(function (p) { return p.trim(); })
+        .filter(function (p) { return p && p !== a.country && p !== a.state; });
+      parts = [title === street ? '' : street].concat(fromDisplay, [a.state, a.postcode]);
+    }
+    var subtitle = uniqueParts(parts)
+      .filter(function (p) { return p.toLowerCase() !== String(title).toLowerCase(); }).join(', ');
     return { title: title, subtitle: subtitle };
+  }
+
+  function norm(s) {
+    return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
+  /**
+   * Loosened searches (street / area level) happily return look-alike places, e.g. "Jalan Maju 6" in
+   * Batu Pahat -> "Jalan Anggerik" in a different Taman Maju 20 km away. Only keep a loose result
+   * if it is genuinely what the user typed: same postcode (if they gave one) and a road or place
+   * name that appears in their text. Exact-level queries are trusted as returned.
+   */
+  function isRelevant(r, plan, query) {
+    if (query.level === 'exact') return true;
+    var a = r.address || {};
+    var typedPostcode = plan.info.postcode;
+    if (typedPostcode && a.postcode && String(a.postcode).indexOf(typedPostcode) !== 0 &&
+        r.type !== 'postcode') return false;
+    if (query.level === 'area' && typedPostcode && r.type === 'postcode') {
+      return a.postcode === typedPostcode;
+    }
+    var typed = ' ' + norm(plan.info.text) + ' ';
+    return [r.name, a.road].some(function (n) {
+      n = norm(n);
+      return n && typed.indexOf(' ' + n + ' ') !== -1;
+    });
   }
 
   function toPlaces(data, plan, query, position) {
@@ -117,6 +145,7 @@
 
     var meaningful = rows.filter(function (r) { return NOISE_TYPES.indexOf(r.type) === -1; });
     if (meaningful.length) rows = meaningful;
+    rows = rows.filter(function (r) { return isRelevant(r, plan, query); });
 
     // Stable re-order: specific places first, whole-district boundaries last.
     rows = rows.map(function (r, i) { return { r: r, i: i }; }).sort(function (x, y) {
@@ -180,5 +209,5 @@
     return attempt(0);
   }
 
-  root.Geocoder = { search: search, GeocodeError: GeocodeError };
+  root.Geocoder = { search: search, GeocodeError: GeocodeError, _toPlaces: toPlaces };   // _toPlaces: for tests
 })(typeof self !== 'undefined' ? self : this);
