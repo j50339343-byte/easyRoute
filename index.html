@@ -124,6 +124,21 @@
       <p class="hint" data-i18n="fromHere">Directions start from where you are now.</p>
     </section>
 
+    <!-- Malaysian address: straight to Google Maps -->
+    <section class="card" id="google-card" aria-labelledby="google-title" hidden>
+      <h2 id="google-title" class="card-title" tabindex="-1" data-i18n="confirmTitle">Ready to go?</h2>
+      <div class="chosen">
+        <div class="chosen-title" id="google-addr"></div>
+        <div class="badges"><span class="badge my" id="google-country"></span></div>
+      </div>
+      <p class="hint" id="google-note"></p>
+      <div class="go-actions">
+        <a id="go-google-direct" class="btn btn-primary btn-xl" target="_blank" rel="noopener" data-i18n="startBtn">Start navigation in Google Maps</a>
+        <button type="button" id="google-back" class="btn btn-secondary" data-i18n="googleBack">Search a different address</button>
+      </div>
+      <p class="hint" data-i18n="fromHere">Directions start from where you are now.</p>
+    </section>
+
     <p id="google-fallback-wrap" class="fallback" hidden>
       <a id="google-fallback" target="_blank" rel="noopener"></a>
     </p>

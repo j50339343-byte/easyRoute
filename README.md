@@ -7,6 +7,8 @@ Type where you want to go, even a short or incomplete address, check that it is 
 
 1. **Type** an address, road, building or postcode. Short forms are fine:
    `Blk 123 Ang Mo Kio Ave 6 #05-123` · `12 Jln Ampang KL` · `No. 5, Jln SS 2/24, 47300 PJ` · `Sg Buloh` · `680153` · `TTSH`
+   **Malaysian addresses skip the map lookup and open Google Maps directly**, because Google's Malaysian address data (house numbers, tamans, lots) is far more complete than OpenStreetMap's. The text is rewritten the way Google reads it best: a comma after the house number, street and area separated, and the **state worked out from the postcode** (83xxx is Johor, 50xxx is Kuala Lumpur...). Without the state, Google misread `5, Jalan Maju 6, Taman Maju 83000` as house "6".
+   Singapore and unclear addresses continue with steps 2 and 3.
 2. **Tap the right place** from a short list. Each entry shows the area and country, so look-alike names (for example *Taman Desa* in three different states) are easy to tell apart.
 3. **Check the map, then start navigation.** The map button opens Google Maps with directions from the user's current location. Choose Drive, Walk or Bus / Train first. Waze is offered for driving.
 
@@ -64,7 +66,8 @@ scripts/serve.js      tiny local web server
 
 ## Data and privacy
 
-- Addresses are looked up with [OpenStreetMap Nominatim](https://nominatim.org/) (free, no key), restricted to Malaysia and Singapore. Requests are spaced at least 1.1 seconds apart to respect the [usage policy](https://operations.osmfoundation.org/policies/nominatim/).
+- Malaysian addresses are not looked up by this app at all: the cleaned-up text is handed to Google Maps when the user taps the button (or when it opens automatically).
+- Singapore and unclear addresses are looked up with [OpenStreetMap Nominatim](https://nominatim.org/) (free, no key), restricted to Malaysia and Singapore. Requests are spaced at least 1.1 seconds apart to respect the [usage policy](https://operations.osmfoundation.org/policies/nominatim/).
 - If the user allows location, a coarse area (rounded to about 11 km) is sent so nearby matches rank first. Location is optional; search works without it.
 - Recent places and settings are stored in the browser's `localStorage`, never on a server.
 - Map preview © OpenStreetMap contributors.

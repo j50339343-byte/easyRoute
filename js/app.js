@@ -34,7 +34,8 @@
     } catch (e) { /* ignore */ }
   }
   function validPlace(p) {
-    return p && typeof p.title === 'string' && isFinite(p.lat) && isFinite(p.lon);
+    // A saved place is either a map point (Singapore / unclear addresses) or an address text for Google (Malaysia).
+    return p && typeof p.title === 'string' && (typeof p.query === 'string' || (isFinite(p.lat) && isFinite(p.lon)));
   }
 
   var state = load();
@@ -99,7 +100,7 @@
   }
 
   function hideResultPanels() {
-    ['results-card', 'empty-card', 'confirm-card', 'google-fallback-wrap'].forEach(function (id) { show(id, false); });
+    ['results-card', 'empty-card', 'confirm-card', 'google-card', 'google-fallback-wrap'].forEach(function (id) { show(id, false); });
     showError('');
   }
 
@@ -126,6 +127,46 @@
   }
 
   // -------------------------------------------------------------------- search
+  // Malaysian addresses go straight to Google Maps: its Malaysian address data is far more complete than
+  // OpenStreetMap's (house numbers, tamans, lots). Singapore and unclear addresses are looked up and
+  // confirmed on a map first. This must run synchronously inside the click/submit handler, otherwise
+  // browsers block the new tab as an unwanted pop-up.
+  function startSearch(text) {
+    var plan = window.AddressNormalizer.buildQueries(text);
+    if (plan && plan.country === 'my') {
+      goGoogle({ title: plan.googleQuery, subtitle: '', country: 'my', query: plan.googleQuery }, true);
+      return Promise.resolve();
+    }
+    return runSearch(text);
+  }
+
+  function googleUrl(query) {
+    return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(query) +
+      '&travelmode=' + state.mode;
+  }
+
+  function goGoogle(entry, autoOpen) {
+    if (controller) controller.abort();
+    setStatus('');
+    $('find-btn').disabled = false;
+    view = { name: 'google', places: null, plan: null, chosen: null, searchText: '', google: entry, opened: null };
+    if (autoOpen) {
+      var win = null;
+      try { win = window.open(googleUrl(entry.query), '_blank'); } catch (e) { win = null; }
+      if (win) { try { win.opener = null; } catch (e) { /* ignore */ } }
+      view.opened = !!win;
+      rememberText(entry);
+    }
+    renderView();
+    focusHeading('google-title');
+  }
+
+  function rememberText(entry) {
+    state.recents = [entry].concat(state.recents.filter(function (p) { return p.query !== entry.query; }))
+      .slice(0, MAX_RECENTS);
+    save();
+  }
+
   function runSearch(text) {
     if (controller) controller.abort();
     controller = new AbortController();
@@ -173,6 +214,7 @@
     if (view.name === 'results') renderResults();
     else if (view.name === 'empty') renderEmpty();
     else if (view.name === 'confirm') renderConfirm();
+    else if (view.name === 'google') renderGoogle();
     else if (view.name === 'error') showError(t(view.errorCode === 'busy' ? 'errorBusy' : 'errorNetwork'));
     updateModeButtons();
   }
@@ -187,7 +229,7 @@
       b.addEventListener('click', function () {
         $('address').value = text;
         setInputError('');
-        runSearch(text);
+        startSearch(text);
       });
       box.appendChild(b);
     });
@@ -216,9 +258,23 @@
     var list = $('recent-list');
     clear(list);
     state.recents.forEach(function (p) {
-      list.appendChild(placeButton(p, function (place) { choose(place, false); }));
+      list.appendChild(placeButton(p, function (place) {
+        if (place.query) goGoogle(place, false); else choose(place, false);
+      }));
     });
-    show('recent-card', state.recents.length > 0 && view.name !== 'confirm');
+    show('recent-card', state.recents.length > 0 && view.name !== 'confirm' && view.name !== 'google');
+  }
+
+  function renderGoogle() {
+    var entry = view.google;
+    hideResultPanels();
+    show('recent-card', false);
+    $('google-addr').textContent = entry.query;
+    $('google-country').textContent = countryName(entry.country);
+    $('google-note').textContent = view.opened === true ? t('googleOpened')
+      : view.opened === false ? t('googleBlocked') : t('googleNote');
+    show('google-card', true);
+    updateNavLinks();
   }
 
   function renderResults() {
@@ -245,12 +301,8 @@
   // Google Maps search by text for the whole address. Google's Malaysian address data is far more
   // complete than OpenStreetMap's, so this is the best route when we only found an approximation.
   function googleTextUrl() {
-    var text = view.plan ? view.plan.display : view.searchText;
-    if (!text) return '';
-    var country = view.plan && view.plan.country;
-    var query = country ? text + ', ' + (country === 'sg' ? 'Singapore' : 'Malaysia') : text;
-    return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(query) +
-      '&travelmode=' + state.mode;
+    var query = view.plan ? view.plan.googleQuery : view.searchText;
+    return query ? googleUrl(query) : '';
   }
 
   function renderFallbackLink() {
@@ -311,6 +363,7 @@
   }
 
   function updateNavLinks() {
+    if (view.name === 'google' && view.google) $('go-google-direct').href = googleUrl(view.google.query);
     var p = view.chosen;
     if (!p) return;
     var dest = p.lat.toFixed(6) + ',' + p.lon.toFixed(6);
@@ -353,7 +406,7 @@
       return;
     }
     setInputError('');
-    runSearch(text);
+    startSearch(text);
   });
   $('address').addEventListener('input', function () { if (!$('input-error').hidden) setInputError(''); });
 
@@ -386,6 +439,12 @@
     $('map').removeAttribute('src');
     renderView();
     if (view.name === 'idle') { hideResultPanels(); $('address').focus(); }
+  });
+  $('google-back').addEventListener('click', function () {
+    view = { name: 'idle', places: null, plan: null, chosen: null, searchText: '' };
+    hideResultPanels();
+    renderView();
+    $('address').focus();
   });
   $('clear-recents').addEventListener('click', function () {
     state.recents = [];

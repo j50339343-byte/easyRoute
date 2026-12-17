@@ -151,3 +151,47 @@ test('no street/town split is guessed when the street end is unclear', () => {
 test('"near" style filler words are dropped', () => {
   assert.equal(analyse('near Tesco Cheras').text, 'Tesco Cheras');
 });
+
+// ---------------------------------------------------------------- text for Google Maps
+const { googleQuery, stateForPostcode } = require('../js/normalizer.js');
+const gq = (raw) => buildQueries(raw).googleQuery;
+
+test('Google text: comma after house number, state worked out from the postcode', () => {
+  // Without the state Google reads this as "6, 5, Jln Maju" (house 6). With it, it finds 5 Jalan Maju 6.
+  assert.equal(gq('5, jalan maju 6, taman maju 83000'), '5, Jalan Maju 6, Taman Maju, 83000, Johor, Malaysia');
+});
+
+test('Google text: street and area are separated even when typed without commas', () => {
+  assert.equal(gq('5 jln maju 6 taman maju 83000 batu pahat johor'),
+    '5, Jalan Maju 6, Taman Maju Batu Pahat Johor, 83000, Malaysia');
+});
+
+test('Google text: the state is not added twice when typed', () => {
+  assert.ok(!/Kuala Lumpur.*Kuala Lumpur/.test(gq('12 jln ampang kl 50450')), gq('12 jln ampang kl 50450'));
+  assert.equal((gq('5 jln maju 6 taman maju 83000 batu pahat johor').match(/Johor/g) || []).length, 1);
+});
+
+test('Google text: Malaysia, Singapore and unclear countries', () => {
+  assert.match(gq('Hospital Kuala Lumpur'), /, Malaysia$/);
+  assert.match(gq('Blk 123 AMK Ave 6'), /, Singapore$/);
+  assert.equal(gq('jalan besar'), 'Jalan Besar');         // unclear: no country appended
+});
+
+test('Malaysian section codes keep their capitals', () => {
+  assert.match(gq('no 5 jln ss 2/24 47300 petaling jaya'), /Jalan SS 2\/24/);
+});
+
+test('postcode -> state', () => {
+  const cases = { '83000': 'Johor', '50450': 'Kuala Lumpur', '47300': 'Selangor', '10200': 'Penang',
+    '75000': 'Melaka', '88000': 'Sabah', '93000': 'Sarawak', '30000': 'Perak', '62000': 'Putrajaya' };
+  Object.keys(cases).forEach((pc) => assert.equal(stateForPostcode(pc), cases[pc], pc));
+  assert.equal(stateForPostcode('680153'), null);   // Singapore (6 digits)
+  assert.equal(stateForPostcode(null), null);
+});
+
+test('only Malaysian addresses are classed as Malaysia (these skip OpenStreetMap)', () => {
+  assert.equal(buildQueries('5, jalan maju 6, taman maju 83000').country, 'my');
+  assert.equal(buildQueries('680153').country, 'sg');
+  assert.equal(buildQueries('Blk 123 AMK Ave 6').country, 'sg');
+  assert.equal(buildQueries('jalan besar').country, null);
+});

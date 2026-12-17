@@ -44,9 +44,13 @@
       changeBtn: 'Choose a different place',
       googleFallback: 'Not right? Let Google Maps search for “{text}”',
       fromHere: 'Directions start from where you are now.',
+      googleNote: 'Google Maps will find this address and show it on its map. Please check that it is the right place before you start.',
+      googleOpened: 'Google Maps has opened in a new tab. If you do not see it, tap the button below.',
+      googleBlocked: 'Your browser did not open Google Maps. Please tap the button below.',
+      googleBack: 'Search a different address',
       mapTitle: 'Map showing the chosen place',
       footerData: 'Address data © OpenStreetMap contributors.',
-      privacy: 'What you type is sent to OpenStreetMap to find the place, along with your rough area if you allow location. Recent places are saved only on this device.'
+      privacy: 'Malaysian addresses go straight to Google Maps. For Singapore addresses, what you type is sent to OpenStreetMap to find the place, along with your rough area if you allow location. Recent places are saved only on this device.'
     },
 
     zh: {
@@ -90,9 +94,13 @@
       changeBtn: '选择其他地点',
       googleFallback: '不对？让 Google 地图搜索“{text}”',
       fromHere: '导航将从您现在的位置开始。',
+      googleNote: 'Google 地图会查找这个地址并在地图上显示。出发前请确认是不是正确的地点。',
+      googleOpened: 'Google 地图已在新标签页中打开。如果没看到，请点下方的按钮。',
+      googleBlocked: '浏览器没有自动打开 Google 地图。请点下方的按钮。',
+      googleBack: '搜索其他地址',
       mapTitle: '所选地点的地图',
       footerData: '地址数据 © OpenStreetMap 贡献者。',
-      privacy: '您输入的内容会发送到 OpenStreetMap 以查找地点；如果您允许定位，也会发送您所在的大致区域。最近去过的地方只保存在这台设备上。'
+      privacy: '马来西亚的地址会直接交给 Google 地图。新加坡的地址会发送到 OpenStreetMap 查找；如果您允许定位，也会发送您所在的大致区域。最近去过的地方只保存在这台设备上。'
     },
 
     ms: {
@@ -136,9 +144,13 @@
       changeBtn: 'Pilih tempat lain',
       googleFallback: 'Tidak betul? Biar Google Maps cari “{text}”',
       fromHere: 'Arah perjalanan bermula dari lokasi anda sekarang.',
+      googleNote: 'Google Maps akan mencari alamat ini dan menunjukkannya pada petanya. Sila semak ia tempat yang betul sebelum bermula.',
+      googleOpened: 'Google Maps telah dibuka di tab baharu. Jika tidak kelihatan, ketik butang di bawah.',
+      googleBlocked: 'Pelayar anda tidak membuka Google Maps. Sila ketik butang di bawah.',
+      googleBack: 'Cari alamat lain',
       mapTitle: 'Peta tempat yang dipilih',
       footerData: 'Data alamat © penyumbang OpenStreetMap.',
-      privacy: 'Apa yang anda taip dihantar ke OpenStreetMap untuk mencari tempat, bersama kawasan anggaran anda jika anda benarkan lokasi. Tempat terkini disimpan pada peranti ini sahaja.'
+      privacy: 'Alamat Malaysia terus ke Google Maps. Untuk alamat Singapura, apa yang anda taip dihantar ke OpenStreetMap untuk mencari tempat, bersama kawasan anggaran anda jika anda benarkan lokasi. Tempat terkini disimpan pada peranti ini sahaja.'
     }
   };
 })(typeof self !== 'undefined' ? self : this);

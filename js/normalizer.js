@@ -114,7 +114,10 @@
 
   // ------------------------------------------------------------------- helpers
 
+  var KEEP_UPPER = ['ss', 'pju', 'usj', 'bp'];   // Malaysian section codes: "Jalan SS 2/24"
+
   function capitalise(word) {
+    if (KEEP_UPPER.indexOf(word.toLowerCase()) !== -1) return word.toUpperCase();
     // Only touch words typed entirely in lower case ("ampang" -> "Ampang"); keep "KL", "SS2", "d'Seri".
     if (/^[a-z][a-z'’]*$/.test(word)) {
       return word.charAt(0).toUpperCase() + word.slice(1);
@@ -277,7 +280,7 @@
       var rest = toks.slice(end);
       segs.slice(s + 1).forEach(function (seg) { rest = rest.concat(seg.split(' ').filter(Boolean)); });
       if (!rest.length) return null;
-      return { street: toks.slice(start, end).join(' '), rest: rest };
+      return { before: toks.slice(0, start).join(' '), street: toks.slice(start, end).join(' '), rest: rest };
     }
     return null;
   }
@@ -289,6 +292,59 @@
     if (t.length > 2 && (last2 === 'pulau pinang' || last2 === 'negeri sembilan')) return t.slice(0, -2);
     if (t.length > 1 && MY_STATES.indexOf(t[t.length - 1].toLowerCase()) !== -1) return t.slice(0, -1);
     return t;
+  }
+
+  // Malaysian postcodes start with 2 digits that identify the state (83xxx = Johor, 50xxx-60xxx = Kuala Lumpur).
+  var POSTCODE_STATES = [
+    [1, 2, 'Perlis'], [5, 9, 'Kedah'], [10, 14, 'Penang'], [15, 18, 'Kelantan'], [20, 24, 'Terengganu'],
+    [25, 28, 'Pahang'], [30, 36, 'Perak'], [39, 39, 'Pahang'], [40, 48, 'Selangor'], [50, 60, 'Kuala Lumpur'],
+    [62, 62, 'Putrajaya'], [63, 63, 'Selangor'], [68, 68, 'Selangor'], [69, 69, 'Pahang'],
+    [70, 73, 'Negeri Sembilan'], [75, 78, 'Melaka'], [79, 86, 'Johor'], [87, 87, 'Labuan'],
+    [88, 91, 'Sabah'], [93, 98, 'Sarawak']
+  ];
+  var STATE_WORDS = {
+    'Perlis': /\bperlis\b/, 'Kedah': /\bkedah\b/, 'Penang': /\b(penang|pulau pinang)\b/,
+    'Kelantan': /\bkelantan\b/, 'Terengganu': /\bterengganu\b/, 'Pahang': /\bpahang\b/,
+    'Perak': /\bperak\b/, 'Selangor': /\bselangor\b/, 'Kuala Lumpur': /\b(kuala lumpur|kl)\b/,
+    'Putrajaya': /\bputrajaya\b/, 'Negeri Sembilan': /\bnegeri sembilan\b/,
+    'Melaka': /\b(melaka|malacca)\b/, 'Johor': /\bjohor\b/, 'Labuan': /\blabuan\b/,
+    'Sabah': /\bsabah\b/, 'Sarawak': /\bsarawak\b/
+  };
+
+  function stateForPostcode(postcode) {
+    if (!postcode || postcode.length !== 5) return null;
+    var n = parseInt(postcode.slice(0, 2), 10);
+    for (var i = 0; i < POSTCODE_STATES.length; i++) {
+      if (n >= POSTCODE_STATES[i][0] && n <= POSTCODE_STATES[i][1]) return POSTCODE_STATES[i][2];
+    }
+    return null;
+  }
+
+  /**
+   * The text to hand to Google Maps. Google's own address parser needs help: with the house number
+   * not followed by a comma, or without the state, "5 Jalan Maju 6, Taman Maju 83000" is read as
+   * "6, 5, Jln Maju" (house 6!). So: comma after the house number, street and area as separate
+   * parts, then postcode, state (worked out from the postcode when not typed) and country.
+   */
+  function googleQuery(info) {
+    var parts = info.text.indexOf(',') === -1 ? splitStreet(info.text) : null;
+    var segs;
+    if (parts) {
+      segs = [parts.before, parts.street, parts.rest.join(' ')];
+    } else {
+      segs = info.text.replace(/^(\d{1,4}[A-Za-z]?)\s+(?=[A-Za-z])/, '$1, ').split(',');
+    }
+    segs = segs.map(tidy).filter(Boolean);
+    if (info.postcode) segs.push(info.postcode);
+
+    if (info.country === 'my') {
+      var state = stateForPostcode(info.postcode);
+      if (state && !STATE_WORDS[state].test(info.text.toLowerCase())) segs.push(state);
+      segs.push('Malaysia');
+    } else if (info.country === 'sg') {
+      segs.push('Singapore');
+    }
+    return segs.join(', ');
   }
 
   // ------------------------------------------------------------- query builder
@@ -367,9 +423,10 @@
       info: info,
       country: info.country,
       display: info.display,
+      googleQuery: googleQuery(info),
       queries: list.slice(0, MAX_QUERIES)
     };
   }
 
-  return { analyse: analyse, buildQueries: buildQueries };
+  return { analyse: analyse, buildQueries: buildQueries, googleQuery: googleQuery, stateForPostcode: stateForPostcode };
 });
